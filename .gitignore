@@ -13,3 +13,11 @@ __pycache__/
 *.tar
 *.tar.gz
 *.tgz
+
+# Blender 备份、初稿和可重建的中间帧
+*.blend[0-9]*
+/3D建模/全身初稿/
+/3D建模/全身版/orbit/
+/3D建模/全身版/render/
+/3D建模/精修版/前后对比.png
+/3D建模/头部初稿/
