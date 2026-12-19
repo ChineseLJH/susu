@@ -11,18 +11,18 @@
   },
   {
     "文件": "3D建模/Susu.blend",
-    "字节": 5174142,
-    "sha256": "902ad2de9e11c484054dbfae97e7c602150de99d79167d65fa4048cd30e3c0c7"
+    "字节": 5175290,
+    "sha256": "e34cb09625269877fe40507ca1097832d2d40e255e2bd321ab34d0b1e6b55c2b"
   },
   {
     "文件": "3D建模/Susu_Lite.blend",
-    "字节": 1189159,
-    "sha256": "869831988e3b88deaf8273917e9dc467745b41632b706ccb15bb0406ae64e499"
+    "字节": 1187678,
+    "sha256": "5a918c1a264199a45ab87657ddcfafe0da27d8ce2dd383d035bf25b15069d85b"
   },
   {
     "文件": "3D建模/build.py",
-    "字节": 15060,
-    "sha256": "5bf5f217f498cf5de11f34c76e1c651afe6b990b6b160f05d0645dca6fa9d40b"
+    "字节": 15063,
+    "sha256": "300a6752bc6cc515053986b151e4ad13e8f9f753f48eeed7f93fc023095d4a14"
   },
   {
     "文件": "3D建模/check.py",
@@ -36,18 +36,18 @@
   },
   {
     "文件": "3D建模/全身.png",
-    "字节": 1053886,
-    "sha256": "ab8246937002592fbe82bd37375fbe95fbf186f95f2f79fee36d9390fe3d4775"
+    "字节": 1056001,
+    "sha256": "89abdb5740b842fa2c006434c493c52c258ce87057fe306d149e231e1cf69dd9"
   },
   {
     "文件": "3D建模/说明.md",
     "字节": 713,
-    "sha256": "b65a4ccea039c6e1bb0919b5e2275e38d5548d3d5e936bd7d6ec553b5f67ced3"
+    "sha256": "cbcae5e80cb0b3a5efd649e5bc9d8102d8f518fc902db74a62a73e7fe91d3494"
   },
   {
     "文件": "README.md",
     "字节": 2970,
-    "sha256": "9579c5d3c2f7f58475c98670a53e5629dad341138e72d92066c3046db4a11c28"
+    "sha256": "fe7fdb2e1bb6c064df92089c055871fdf7bea95bb5a0b6f9e9b9c2b6b722c80c"
   },
   {
     "文件": "发布素材/使用说明.txt",

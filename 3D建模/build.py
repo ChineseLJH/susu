@@ -127,12 +127,12 @@ for s in [-1,1]:
  def finger(profile):
   parts.append(sweep('掌指',[[handpoint(h,x+w*cos(j),y+d*sin(j)) for j in angles(16)] for h,x,y,w,d in profile],'肤色'))
  finger([(-3.98,.01,.091,.21,.212),(-3.68,0,.086,.30,.31),(-2.53,-.045,.076,.285,.274),(-1.93,-.062,.07,.254,.244),(-1.63,-.043,.05,.268,.248),(-1.02,-.019,.021,.24,.223),(-.58,0,.006,.201,.176),(-.33,.004,0,.178,.151),(-.22,.004,0,.18,.144),(-.13,.005,0,.204,.148),(-.058,.01,-.005,.236,.156),(.045,.012,-.012,.279,.162),(.145,.02,-.021,.322,.154),(.244,.02,-.028,.34,.136),(.316,.021,-.03,.326,.109),(.365,.02,-.034,.279,.079),(.407,.01,-.038,.173,.035)])
- for i,(x,length) in enumerate([(-.216,.406),(-.066,.46),(.091,.42),(.239,.327)]):
+ for i,(x,length) in enumerate([(-.216,.493),(-.066,.556),(.091,.515),(.239,.39)]):
   rows=[]
   for t,r in [(0,.079),(.28,.079),(.55,.071),(.76,.068),(.9,.059),(.97,.035),(1,.012)]:
-   rows.append((.279+t*length,x*(1+.49*t)+.018*t+.014*sin(t*pi),-.03-.026*t-(.066+i*.013)*t*t,r,r*.94))
+   rows.append((.279+t*length,x*(1+.58*t)+.018*t+.014*sin(t*pi),-.03-.026*t-(.075+i*.015)*t*t,r,r*.94))
   finger(rows)
- finger([(-.042,-.115,-.018,.084,.091),(.05,-.192,-.04,.117,.115),(.138,-.276,-.058,.115,.106),(.235,-.395,-.082,.092,.087),(.32,-.467,-.139,.071,.068),(.35,-.488,-.168,.032,.031)])
+ finger([(-.042,-.115,-.018,.084,.091),(.05,-.192,-.04,.117,.115),(.138,-.276,-.058,.115,.106),(.247,-.407,-.082,.092,.087),(.343,-.501,-.139,.071,.068),(.376,-.526,-.168,.032,.031)])
  o=parts[0];active(o)
  with ctx.temp_override(active_object=o,selected_editable_objects=parts,selected_objects=parts):bpy.ops.object.join()
  o.name='一体手掌';o.data.remesh_voxel_size=.024
@@ -251,6 +251,6 @@ if L:
   with ctx.temp_override(active_object=o,selected_editable_objects=parts,selected_objects=parts):bpy.ops.object.join()
   o.name='轻量 · '+material.name
 ctx.preferences.filepaths.save_version=0
-C.render.filepath='//render/V4_1_'
+C.render.filepath='//render/V4_2_'
 D.orphans_purge(do_recursive=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root,'Susu'+('_Lite' if L else '')+'.blend'),compress=True)
