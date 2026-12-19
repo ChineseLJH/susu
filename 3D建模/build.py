@@ -45,7 +45,7 @@ def modify(o,func):
 def sat(t):return min(1,max(0,t))
 def gauss(t):return exp(-t*t)
 for o in list(O):
- if base(o) in ('偏分顶发','顶发纹理','手掌','手指','拇指','发顶'):O.remove(o,do_unlink=True)
+ if base(o) in ('偏分顶发','顶发纹理','手掌','手指','拇指','发顶','颈','腕部'):O.remove(o,do_unlink=True)
 # A single continuous, fluted crown, with an elongated off-centre part.
 def crown(t,a):
  flow=a+.11*sin(2*a+.6)*sin(t*pi)+.054*sin(4*a-2*t)
@@ -105,6 +105,20 @@ for o in list(O):
 for s in (-1,1):
  for k in range(3):
   stroke('颊红',[(s*(.93+k*.085+.04*j/6),-1.54+.056*k+.008*j,-1.355+.012*j+.022*k) for j in range(7)],'腮红',.011)
+# Continuous throat and jaw, blended only near the submental crease.
+profile=[(-2.72,.72,.51,-.075),(-2.54,.584,.46,-.087),(-2.39,.432,.39,-.116),(-2.31,.374,.36,-.136),(-2.24,.342,.347,-.155),(-2.16,.334,.35,-.171),(-2.08,.345,.369,-.177),(-2.01,.365,.416,-.174),(-1.95,.396,.473,-.16),(-1.89,.453,.53,-.135),(-1.81,.533,.60,-.106),(-1.69,.60,.657,-.088),(-1.48,.64,.69,-.08)]
+neck=sweep('颈肩过渡',[[(w*cos(q),y+r*sin(q),z) for q in angles(48)] for z,w,r,y in profile],'奶桃')
+head=O['脸'];head.modifiers.clear()
+union=head.modifiers.new('下颌融合','BOOLEAN');union.operation='UNION';union.solver='EXACT';union.object=neck
+apply(head,union);O.remove(neck,do_unlink=True)
+bm=bmesh.new();bm.from_mesh(head.data)
+zone=[p for p in bm.verts if -2.095<p.co.z<-1.55 and abs(p.co.x)<.71 and -.995<p.co.y<.69]
+for _ in range(7):bmesh.ops.smooth_vert(bm,verts=zone,factor=.49,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+bm.to_mesh(head.data);bm.free()
+for f in head.data.polygons:f.use_smooth=True
+# Round knee transitions without moving the sock seam.
+for leg in [O['腿'],O['腿.001']]:
+ mod=leg.modifiers.new('膝部过渡','SUBSURF');mod.levels=1;mod.render_levels=1;mod.use_limit_surface=False;apply(leg,mod)
 # Loft palm, tapered three-joint fingers, then union the webbing with a voxel remesh.
 for s in [-1,1]:
  a=V((s*.596,0,-.803));u=V((s*.803,0,.596));v=V((0,1,0));origin=V((s*3.327,-.095,-5.783))
@@ -112,17 +126,17 @@ for s in [-1,1]:
  parts=[]
  def finger(profile):
   parts.append(sweep('掌指',[[handpoint(h,x+w*cos(j),y+d*sin(j)) for j in angles(16)] for h,x,y,w,d in profile],'肤色'))
- finger([(-.35,0,0,.165,.147),(-.1,0,0,.198,.165),(.09,.01,0,.304,.175),(.24,.01,-.018,.349,.152),(.35,.02,-.032,.32,.112),(.40,.01,-.036,.224,.055)])
+ finger([(-3.98,.01,.091,.21,.212),(-3.68,0,.086,.30,.31),(-2.53,-.045,.076,.285,.274),(-1.93,-.062,.07,.254,.244),(-1.63,-.043,.05,.268,.248),(-1.02,-.019,.021,.24,.223),(-.58,0,.006,.201,.176),(-.33,.004,0,.178,.151),(-.22,.004,0,.18,.144),(-.13,.005,0,.204,.148),(-.058,.01,-.005,.236,.156),(.045,.012,-.012,.279,.162),(.145,.02,-.021,.322,.154),(.244,.02,-.028,.34,.136),(.316,.021,-.03,.326,.109),(.365,.02,-.034,.279,.079),(.407,.01,-.038,.173,.035)])
  for i,(x,length) in enumerate([(-.216,.406),(-.066,.46),(.091,.42),(.239,.327)]):
   rows=[]
   for t,r in [(0,.079),(.28,.079),(.55,.071),(.76,.068),(.9,.059),(.97,.035),(1,.012)]:
-   rows.append((.294+t*length,x*(1+.63*t)+.018*t,-.03-.026*t-(.066+i*.013)*t*t,r,r*.94))
+   rows.append((.279+t*length,x*(1+.49*t)+.018*t+.014*sin(t*pi),-.03-.026*t-(.066+i*.013)*t*t,r,r*.94))
   finger(rows)
- finger([(.04,-.155,-.021,.096,.098),(.155,-.298,-.047,.106,.099),(.235,-.395,-.082,.092,.087),(.32,-.467,-.139,.071,.068),(.35,-.488,-.168,.032,.031)])
+ finger([(-.042,-.115,-.018,.084,.091),(.05,-.192,-.04,.117,.115),(.138,-.276,-.058,.115,.106),(.235,-.395,-.082,.092,.087),(.32,-.467,-.139,.071,.068),(.35,-.488,-.168,.032,.031)])
  o=parts[0];active(o)
  with ctx.temp_override(active_object=o,selected_editable_objects=parts,selected_objects=parts):bpy.ops.object.join()
  o.name='一体手掌';o.data.remesh_voxel_size=.024
- bpy.ops.object.voxel_remesh();smooth(o,5,.62)
+ bpy.ops.object.voxel_remesh();smooth(o,7,.62)
  for f in o.data.polygons:f.use_smooth=True
 # Tailored folds on sleeves, upper jacket and pleated skirt.
 def sleeve(x,y,z):
@@ -212,6 +226,8 @@ for o in list(O):
   elif name=='脸':ratio=.20
   elif name=='宽袖':ratio=.22
   elif name not in ('银发 · 连续分缝','一体手掌','内衬','腿','眼白','虹膜边缘','虹膜','呆毛'):ratio*=.55
+ if name=='一体手掌':ratio=min(1,(780 if L else 3600)/(n*2))
+ if name=='腿':ratio=.095 if L else .53
  if ratio<1:
   mod=o.modifiers.new('细节预算','DECIMATE');mod.ratio=ratio
   if not L:mod.show_render=True
@@ -235,6 +251,6 @@ if L:
   with ctx.temp_override(active_object=o,selected_editable_objects=parts,selected_objects=parts):bpy.ops.object.join()
   o.name='轻量 · '+material.name
 ctx.preferences.filepaths.save_version=0
-C.render.filepath='//render/V4_'
+C.render.filepath='//render/V4_1_'
 D.orphans_purge(do_recursive=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root,'Susu'+('_Lite' if L else '')+'.blend'),compress=True)
