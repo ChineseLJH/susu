@@ -18,82 +18,223 @@ def sweep(name,rows,mat,loop=False):
 def shell(o,t,mat):
  o.data.materials.append(D.materials[mat]);m=o.modifiers.new('布料厚度','SOLIDIFY');m.thickness=t;m.material_offset=len(o.data.materials)-1;m.use_even_offset=False
 def angles(n):return [2*pi*i/n for i in range(n)]
+import sys
+L='lite' in sys.argv
+ctx=bpy.context
+def active(o):
+ ctx.view_layer.objects.active=o
+def apply(o,m):
+ active(o);bpy.ops.object.modifier_apply(modifier=m.name)
+def smooth(o,iterations,amount):
+ m=o.modifiers.new('柔化','SMOOTH');m.iterations=iterations;m.factor=amount;apply(o,m)
+def stroke(name,coords,mat,r):
+ d=D.curves.new(name,'CURVE');d.dimensions='3D';d.bevel_depth=r;d.bevel_resolution=0;d.resolution_u=4
+ sp=d.splines.new('POLY');sp.points.add(len(coords)-1)
+ for j,(p,v) in enumerate(zip(sp.points,coords)):
+  p.co=(*v,1);p.radius=.02+sin(pi*j/(len(coords)-1))**.52
+ d.materials.append(D.materials[mat]);C.collection.objects.link(O.new(name,d))
+def base(o):return o.name.split('.')[0]
+def modify(o,func):
+ mat=o.matrix_world;inv=mat.inverted()
+ if o.type=='MESH':
+  for p in o.data.vertices:p.co=inv@V(func(*(mat@p.co)))
+ elif o.type=='CURVE':
+  for sp in o.data.splines:
+   for p in sp.points:p.co=(*(inv@V(func(*(mat@p.co.xyz)))),p.co.w)
+   for p in sp.bezier_points:p.co=inv@V(func(*(mat@p.co)))
+def sat(t):return min(1,max(0,t))
+def gauss(t):return exp(-t*t)
 for o in list(O):
- for m in list(o.modifiers):
-  if m.type=='SUBSURF':
-   m.show_viewport=False;m.quality=2
-   if o.name!='脸':o.modifiers.remove(m)
- if o.type=='MESH' and o.name.startswith(('手指','拇指')):
-  for p in o.data.vertices:
-   t=(p.co.z-min(v.co.z for v in o.data.vertices))/.38
-   p.co.y-=.085*max(0,1-t)**2
-for n in ['裙褶','内衬']:
- o=O[n];b=bmesh.new();b.from_mesh(o.data);b.verts.ensure_lookup_table()
- bmesh.ops.delete(b,geom=[b.verts[-1],b.verts[-2]],context='VERTS')
- b.to_mesh(o.data);b.free();shell(o,.035 if n=='裙褶' else .022,'靛蓝' if n=='裙褶' else '冰蓝衬布')
-for s,suffix in [(-1,''),(1,'.001')]:
- a=V((s*.596,0,-.803)).normalized();u=V((.803,0,s*.596));v=V((0,1,0));base=V((s*3.327,0,-5.783))
- o=O['宽袖'+suffix];b=bmesh.new();b.from_mesh(o.data)
- bmesh.ops.bisect_plane(b,geom=list(b.verts)+list(b.edges)+list(b.faces),plane_co=base-a*.47,plane_no=a,clear_outer=True,dist=.00001)
- b.to_mesh(o.data);b.free();shell(o,.055,'冰蓝衬布')
- for n in ['袖口','袖口金边','袖里']:O.remove(O[n+suffix],do_unlink=True)
- def tube(n,profile,mat):
-  return sweep(n,[[base+a*h+u*(r*cos(t))+v*(r*sin(t)) for t in angles(64)] for h,r in profile],mat,True)
- tube('翻折袖口',[(-.52,1),(-.49,1.016),(-.04,1.035),(0,1.024),(.008,.99),(.008,.947),(-.018,.932),(-.51,.89)],'藏青呢')
- tube('袖口金线',[(-.545,1.026),(-.485,1.033),(-.485,.976),(-.545,.976)],'金线')
- tube('袖内衬',[(-.02,.94),(-.04,.91),(-.55,.855),(-1.24,.676),(-1.24,.706),(-.56,.885)],'墨蓝皮革')
- tube('袖缘绣线',[(-.086,1.038),(-.066,1.039),(-.066,1.02),(-.086,1.02)],'浅金绣线')
- sweep('腕部',[[base+a*h+u*(r*cos(t))+v*(r*sin(t)-.095) for t in angles(32)] for h,r in [(-1.7,.255),(-.64,.24),(-.17,.19),(.06,.19)]],'肤色')
- sweep('安全裤',[[V((s*x+rx*cos(t),ry*sin(t),z)) for t in angles(48)] for z,x,rx,ry in [(-5.38,.53,.64,.69),(-5.9,.62,.77,.74),(-6.52,.73,.794,.73),(-6.62,.74,.784,.72)]],'午夜蓝')
-# Layered asymmetric locks over crown
-ramp=D.materials['雪银 · 冰蓝'].node_tree.nodes.get('Color Ramp').color_ramp
-ramp.elements[-1].color=(.83,.856,.975,1)
-ramp.elements[3].color=(.705,.747,.95,1)
-C.view_settings.exposure=-.24
-for i,ph in enumerate(angles(17)):
- rows=[]
- for j in range(33):
-  t=j/32;theta=.0+t*(1.02+.15*sin(i*4.2))
-  w=(.13+.20*sin(pi*t)**.6)*(1-.96*t**5)
-  phi=ph+.62*(1-t)**2+.09*sin(t*pi+i)
-  row=[]
-  for q in angles(16):
-   f=phi+w*cos(q);h=.15*sin(q)*sin(pi*t)**.6
-   z=2.53*cos(theta)+h-.29*t**5+.024*sin(3*ph)*sin(pi*t)
-   row.append((-.23*(1-t)**2+(2.54+h)*sin(theta)*cos(f),-.16*(1-t)**2+(2.81+h)*sin(theta)*sin(f),z))
-  rows.append(row)
- sweep('偏分顶发',rows,'雪银 · 冰蓝')
- for k in [3,6]:
-  d=D.curves.new('顶发纹理','CURVE');d.dimensions='3D';d.bevel_depth=.009 if k==6 else .012;d.bevel_resolution=0
-  d.materials.append(D.materials['发丝暗线' if k==6 else '银丝'])
-  sp=d.splines.new('POLY');sp.points.add(32)
-  for j,p in enumerate(sp.points):
-   x,y,z=rows[j][k];p.co=(x,y,z+.004,1);p.radius=sin(pi*j/32)**.65
-  C.collection.objects.link(O.new('顶发纹理',d))
-for p in O['脸'].data.vertices:
- x,y,z=p.co
- if y<-1:
-  p.co.y-=.093*exp(-(x/.174)**2-((z+1.15)/.148)**2)
-# Keep like curves editable as separate splines.
-groups=collections.defaultdict(list)
-for o in O:
- if o.type=='CURVE':
-  d=o.data;groups[(o.name.split('.')[0],o.active_material,d.bevel_depth,d.bevel_resolution,d.resolution_u,d.dimensions,d.use_fill_caps,tuple(o.scale))].append(o)
-for g in groups.values():
- if len(g)<3:continue
- with bpy.context.temp_override(active_object=g[0],selected_editable_objects=g,selected_objects=g):
-  bpy.ops.object.join()
-for area in bpy.context.screen.areas:
- if area.type=='VIEW_3D':
-  space=area.spaces.active;space.overlay.show_overlays=False;space.shading.color_type='MATERIAL';space.region_3d.view_perspective='CAMERA'
-C.cycles.samples=48
-C.cycles.use_denoising=False
-C.render.use_simplify=False
+ if base(o) in ('偏分顶发','顶发纹理','手掌','手指','拇指','发顶'):O.remove(o,do_unlink=True)
+# A single continuous, fluted crown, with an elongated off-centre part.
+def crown(t,a):
+ flow=a+.11*sin(2*a+.6)*sin(t*pi)+.054*sin(4*a-2*t)
+ f=sin(12*a+.98*sin(3*a)+.47*sin(5*a))*.043+.014*sin(23*a+2*sin(4*a))
+ back=(1+sin(a))*.5
+ theta=t*(1.035+.53*back+.09*sin(5*a)+.07*sin(9*a+.8))
+ h=f*sin(pi*t)**.86-.33*t**6
+ x=(2.565+h)*sin(theta)*cos(flow)-.24*(1-t)**2
+ y=(2.74+.16*sin(a)+h)*sin(theta)*sin(flow)-.06+.64*sin(a)*(1-t)**3
+ z=(2.52+h)*cos(theta)+.04*sin(theta)*cos(flow)-.055*gauss(x/.16)*gauss(y/.7)
+ return x,y,z
+rows=[[crown(.002+.998*j/45,a) for a in angles(216)] for j in range(46)]
+# close along the part; the underside is buried inside the bob
+rows.append([(x*.8,y*.8,z-.28) for x,y,z in rows[-1]])
+cap=sweep('银发 · 连续分缝',rows,'雪银 · 冰蓝')
+for k,a in enumerate(angles(31)):
+ a+=.046*sin(2.7*k)
+ pts=[]
+ for j in range(28):
+  t=.045+.12*abs(sin(k))+.72*j/27
+  x,y,z=crown(t,a+.025*sin(4*t+k));pts.append((x*1.001,y*1.001,z+.003))
+ stroke('发梢细光',pts,'银丝' if k%3 else '发丝暗线',.008)
+def hair(x,y,z):
+ t=sat((z-.23)/1.85)
+ return x*(1-.059*t*t)+.055*sin(z*2.3+y)*t,y*(1-.058*t*t),z-.13*t*t
+for o in list(O):
+ if base(o) in ('细丝','翘发'):
+  for sp in list(o.data.splines):
+   if any(p.co.z>2.5 for p in sp.points):o.data.splines.remove(sp)
+  if not o.data.splines:O.remove(o,do_unlink=True);continue
+ if base(o) in ('发束','卷发','发丝','细丝','后发细卷'):modify(o,hair)
+ if o.name=='呆毛':modify(o,lambda x,y,z:(x+.15*sin((z-2.23)*2.5),y+.22*(z-2.25),z+.075*x))
+# Hide scalp at temples while allowing the face to taper toward the jaw.
+sweep('鬓发底层', [[(2.16*sin(t)*cos(a),.12+1.96*sin(t)*sin(a)+.42*sat((t-1.23)/.7)*max(0,-sin(a)),.18+2.19*cos(t)) for a in angles(64)] for t in [.02+i*.083 for i in range(25)]],'雪银 · 冰蓝')
+# Arched, asymmetric flyaway bangs follow the part into the fringe
+for s in (-1,1):
+ for k in range(3):
+  rows=[]
+  for j in range(32):
+   t=j/31;angle=.12+t*(1.43-.145*k+.04*s)
+   x=-.21*(1-t)+s*(.26+.47*k)*sin(angle)+.19*sin(t*4+s*.6)
+   y=-(2.435-.153*k)*sin(angle)-.045+.245*t**6
+   z=2.515*cos(angle)-.11*t
+   w=(.155+.044*k)*(.012+sin(pi*t)**.79)
+   rows.append([(x+w*cos(q),y-.51*w*sin(q)*sin(angle),z+.51*w*sin(q)*cos(angle)) for q in angles(12)])
+  sweep('碎刘海',rows,'雪银 · 冰蓝')
+# Layered face treatment: recessed orbital area and modelling of nose, chin and cheek.
+def face(x,y,z):
+ e=gauss((abs(x)-.77)/.49)*gauss((z+.88)/.39)
+ return x*(1-.029*gauss((z+1.78)/.29)),y+sat(-y)*(.095*e+.019*gauss(x/.19)*gauss((z+1.12)/.16)-.045*gauss((z+1.45)/.27)*gauss(x/.7)),z
+modify(O['脸'],face)
+for o in list(O):
+ if base(o) in ('眼白','虹膜','虹膜边缘','瞳孔','高光','金瞳','星芒','晨光') or (base(o)=='线条' and o.active_material.name in ['睫毛','睫毛反光','星光','冰晶','眉','笑']):
+  modify(o,lambda x,y,z:(x,y+.055*gauss((abs(x)-.77)/.48)*gauss((z+.88)/.52),z))
+ if o.name=='微笑':modify(o,lambda x,y,z:(x*1.09,y-.048,z+.035*abs(x)))
+ if o.name in ('线条.027','线条.059'):modify(o,lambda x,y,z:(x,y-.085,z-.10))
+for s in (-1,1):
+ for k in range(3):
+  stroke('颊红',[(s*(.93+k*.085+.04*j/6),-1.54+.056*k+.008*j,-1.355+.012*j+.022*k) for j in range(7)],'腮红',.011)
+# Loft palm, tapered three-joint fingers, then union the webbing with a voxel remesh.
+for s in [-1,1]:
+ a=V((s*.596,0,-.803));u=V((s*.803,0,.596));v=V((0,1,0));origin=V((s*3.327,-.095,-5.783))
+ def handpoint(h,x,y):return origin+a*h+u*x+v*y
+ parts=[]
+ def finger(profile):
+  parts.append(sweep('掌指',[[handpoint(h,x+w*cos(j),y+d*sin(j)) for j in angles(16)] for h,x,y,w,d in profile],'肤色'))
+ finger([(-.35,0,0,.165,.147),(-.1,0,0,.198,.165),(.09,.01,0,.304,.175),(.24,.01,-.018,.349,.152),(.35,.02,-.032,.32,.112),(.40,.01,-.036,.224,.055)])
+ for i,(x,length) in enumerate([(-.216,.406),(-.066,.46),(.091,.42),(.239,.327)]):
+  rows=[]
+  for t,r in [(0,.079),(.28,.079),(.55,.071),(.76,.068),(.9,.059),(.97,.035),(1,.012)]:
+   rows.append((.294+t*length,x*(1+.63*t)+.018*t,-.03-.026*t-(.066+i*.013)*t*t,r,r*.94))
+  finger(rows)
+ finger([(.04,-.155,-.021,.096,.098),(.155,-.298,-.047,.106,.099),(.235,-.395,-.082,.092,.087),(.32,-.467,-.139,.071,.068),(.35,-.488,-.168,.032,.031)])
+ o=parts[0];active(o)
+ with ctx.temp_override(active_object=o,selected_editable_objects=parts,selected_objects=parts):bpy.ops.object.join()
+ o.name='一体手掌';o.data.remesh_voxel_size=.024
+ bpy.ops.object.voxel_remesh();smooth(o,5,.62)
+ for f in o.data.polygons:f.use_smooth=True
+# Tailored folds on sleeves, upper jacket and pleated skirt.
+def sleeve(x,y,z):
+ s=1 if x>0 else -1
+ h=(abs(x)-3.327)*.596-(z+5.783)*.803
+ w=(abs(x)-3.327)*.803+(z+5.783)*.596
+ q=atan2(y,w);fall=gauss((h+1.98)/1.02)
+ r=fall*(.028*cos(5*q+1.03*h)+.021*cos(9*q-h)+.04*sin(10*h+3*cos(q))*gauss((h+2.85)/.49))
+ return x+s*.803*r*cos(q),y+r*sin(q),z+.596*r*cos(q)-.042*fall
+def skirt(x,y,z):
+ q=atan2(y*1.34,x);t=sat((-z-5.15)/1.83)
+ w=t*(.015*sin(5*q+.6)+.009*cos(9*q))
+ return x*(1+w),y*(1+w),z+t*t*(.073*sin(3*q+.25)+.037*sin(7*q))
+for o in list(O):
+ if base(o)=='宽袖':modify(o,sleeve)
+ if base(o) in ['裙褶','内衬']:modify(o,skirt)
+ if base(o) in ['白衬衣','燕尾外套']:modify(o,lambda x,y,z:(x,y*(1+.042*sin(12*z+3*x)*gauss((z+4.32)/.45)),z))
+# Camera-independent toon key, two shadow steps and grazing-angle ink.
 for m in D.materials:
- if m.use_nodes:
-  bs=m.node_tree.nodes.get('Principled BSDF')
-  if bs:m.diffuse_color=bs.inputs[0].default_value[:]
-D.materials['雪银 · 冰蓝'].diffuse_color=(.8,.84,1,1)
-D.materials['蓝金瞳'].diffuse_color=(.06,.35,.7,1)
-bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root,'Susu.blend'),compress=True)
+ if not m.node_tree or m.name in ['星光','水晶','水晶.001','瞳光','粉晶','紫晶','紫晶.001','蓝晶','金线','浅金','琥珀金','浅金绣线','蓝金瞳','睫毛','微笑','笑','眼白']:continue
+ nodes=m.node_tree.nodes;link=m.node_tree.links.new
+ bs=nodes.get('Principled BSDF')
+ if not bs:continue
+ def node(t,x,y):
+  n=nodes.new('ShaderNode'+t);n.location=(x,y);return n
+ def color(n,idx,src):
+  if isinstance(src,tuple):n.inputs[idx].default_value=src
+  else:link(src,n.inputs[idx])
+ def mix(x,y,mode,left,right,f=1):
+  n=node('MixRGB',x,y);n.blend_type=mode;n.inputs[0].default_value=f;color(n,1,left);color(n,2,right);return n.outputs[0]
+ def ramp(src,x,y,stops):
+  n=node('ValToRGB',x,y);link(src,n.inputs[0]);r=n.color_ramp
+  r.elements.remove(r.elements[1])
+  for i,(t,c) in enumerate(stops):
+   e=r.elements.new(t) if i else r.elements[0];e.position=t;e.color=(*c,1)
+  return n.outputs[0]
+ inp=bs.inputs[0];src=inp.links[0].from_socket if inp.is_linked else tuple(inp.default_value)
+ geo=node('NewGeometry',0,-700);dot=node('VectorMath',200,-700);dot.operation='DOT_PRODUCT';link(geo.outputs['Normal'],dot.inputs[0]);dot.inputs[1].default_value=(-.39,-.62,.68)
+ skin=m.name in ['肤色','奶桃']
+ shade=ramp(dot.outputs['Value'],410,-700,[(0,(.86,.62,.63) if skin else (.53,.6,.81)),(.09,(.97,.84,.81) if skin else (.78,.83,.97)),(.43,(.99,.87,.84) if skin else (.8,.86,.99)),(.51,(1.09,1.06,1.09))])
+ src=mix(710,-480,'MULTIPLY',src,shade)
+ if m.name=='雪银 · 冰蓝':
+  sep=node('SeparateXYZ',160,-1110);link(geo.outputs[0],sep.inputs[0]);sc=node('Math',355,-1110);sc.operation='MULTIPLY';sc.inputs[1].default_value=.64;link(sep.outputs[2],sc.inputs[0])
+  band=ramp(sc.outputs[0],560,-1110,[(.46,(0,0,0)),(.55,(.115,.113,.093)),(.63,(0,0,0))])
+  src=mix(920,-440,'ADD',src,band)
+ lw=node('LayerWeight',720,-840)
+ edge=ramp(lw.outputs['Facing'],950,-840,[(.81,(1,1,1)),(.97,(.76,.64,.65) if skin else (.36,.36,.54))])
+ src=mix(1220,-440,'MULTIPLY',src,edge)
+ em=node('Emission',1440,-440);link(src,em.inputs[0]);em.inputs[1].default_value=1.35
+ blend=node('MixShader',1660,-220);blend.inputs[0].default_value=.77;link(bs.outputs[0],blend.inputs[1]);link(em.outputs[0],blend.inputs[2])
+ out=next(n for n in nodes if n.type=='OUTPUT_MATERIAL');out.location=(1890,-220);link(blend.outputs[0],out.inputs[0])
+C.view_settings.exposure=-.09
+C.cycles.samples=24;C.cycles.max_bounces=3
+C.camera.location=(0,-22,-4.16);C.camera.rotation_euler=(pi/2,0,0);C.camera.data.ortho_scale=16.45
+# Bake evaluated meshes in the delivery copies. Source V3 stays intact.
+curve_names=set()
+if L:
+ for o in list(O):
+  if base(o) in ('发丝','细丝','发梢细光'):O.remove(o,do_unlink=True)
+ o=O['裙褶'];old=o.data
+ inds=[0,1,4,5,7,8,12]
+ vertices=[old.vertices[i*240+j].co[:] for i in inds for j in range(0,240,3)]
+ faces=[(i*80+j,(i+1)*80+j,(i+1)*80+(j+1)%80,i*80+(j+1)%80) for i in range(6) for j in range(80)]
+ m=D.meshes.new('裙摆条纹');m.from_pydata(vertices,[],faces);m.update()
+ for mat in old.materials:m.materials.append(mat)
+ for f in m.polygons:f.material_index=int(f.index//80 in (2,4));f.use_smooth=True
+ o.data=m
+bpy.ops.object.select_all(action='DESELECT')
+for o in list(O):
+ if o.type not in ['MESH','CURVE']:continue
+ if o.type=='CURVE':
+  if L:curve_names.add(o.name);o.data.bevel_resolution=0;o.data.resolution_u=1
+  if L:o.select_set(True)
+  continue
+ if o.name=='脸':o.modifiers.clear()
+ n=len(o.data.polygons);name=base(o)
+ if name in ['一体手掌','卷发','发束','银发 · 连续分缝','呆毛','脸','裙褶','内衬','宽袖','腿']:
+  ratio={'一体手掌':.13,'卷发':.38,'发束':.4,'银发 · 连续分缝':.52,'脸':1,'裙褶':1,'内衬':1,'宽袖':1}.get(name,.67)
+  if L:ratio={'一体手掌':.041,'卷发':.035,'发束':.043,'银发 · 连续分缝':.105,'脸':.38,'裙褶':.27,'内衬':.21,'宽袖':.31}.get(name,.21)
+ else:
+  ratio=min(1,(125 if L else 600)/n)
+  if n>1100:ratio=.025 if L else .135
+  if name in ['眼白','虹膜','瞳孔','虹膜边缘','萝卜','发顶','鞋头','鞋身','后发','鬓发底层']:ratio=.12 if L else .55
+ if L:
+  if name=='裙褶':ratio=1
+  elif name in ('卷发','发束','碎刘海'):ratio=.026 if name!='碎刘海' else .105
+  elif name=='脸':ratio=.20
+  elif name=='宽袖':ratio=.22
+  elif name not in ('银发 · 连续分缝','一体手掌','内衬','腿','眼白','虹膜边缘','虹膜','呆毛'):ratio*=.55
+ if ratio<1:
+  mod=o.modifiers.new('细节预算','DECIMATE');mod.ratio=ratio
+  if not L:mod.show_render=True
+ if (L or ratio<1) and not (not L and name in ('内衬','裙褶','宽袖')):o.select_set(True)
+active(ctx.selected_objects[0]);bpy.ops.object.convert(target='MESH')
+if L:
+ bpy.ops.object.select_all(action='DESELECT')
+ for o in list(O):
+  if o.type=='MESH' and o.name in curve_names:
+   mod=o.modifiers.new('线条简化','DECIMATE');mod.ratio=.21 if base(o)=='线条' else .125;o.select_set(True)
+ if ctx.selected_objects:
+  active(ctx.selected_objects[0]);bpy.ops.object.convert(target='MESH')
+bpy.ops.object.select_all(action='DESELECT')
+if L:
+ groups=collections.defaultdict(list)
+ for o in O:
+  if o.type=='MESH' and len(o.data.materials)==1:groups[o.active_material].append(o)
+ for material,parts in groups.items():
+  if len(parts)<2:continue
+  o=parts[0];active(o)
+  with ctx.temp_override(active_object=o,selected_editable_objects=parts,selected_objects=parts):bpy.ops.object.join()
+  o.name='轻量 · '+material.name
+ctx.preferences.filepaths.save_version=0
+C.render.filepath='//render/V4_'
+D.orphans_purge(do_recursive=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root,'Susu'+('_Lite' if L else '')+'.blend'),compress=True)
